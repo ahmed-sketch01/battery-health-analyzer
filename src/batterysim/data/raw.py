@@ -42,8 +42,8 @@ def _read_table(src: str | Path | bytes | io.IOBase) -> pd.DataFrame:
         return pd.read_csv(src)
     except Exception as exc:
         raise DataValidationError(
-            "We couldn't read this file as a CSV table.",
-            "Save it as comma-separated values with a header row.",
+            "Impossible de lire ce fichier comme un tableau CSV.",
+            "Enregistrez-le en valeurs séparées par des virgules, avec une ligne d'en-tête.",
         ) from exc
 
 
@@ -58,8 +58,8 @@ def _map_columns(df: pd.DataFrame, required: list[str]) -> dict[str, str]:
     missing = [k for k in required if k not in out]
     if missing:
         raise DataValidationError(
-            f"The file is missing column(s): {', '.join(missing)}.",
-            "Expected: cycle, time, voltage, current, temperature (see the Help page for a template).",
+            f"Il manque des colonnes dans le fichier : {', '.join(missing)}.",
+            "Attendu : cycle, time, voltage, current, temperature (modèle disponible dans l'Aide).",
         )
     return out
 
@@ -73,7 +73,7 @@ def load_raw_csv(
     """Parse a raw multi-cycle CSV into a :class:`Battery` (source ``"vehicle"`` or lab test)."""
     df = _read_table(src)
     if df.empty:
-        raise DataValidationError("The file is empty.")
+        raise DataValidationError("Le fichier est vide.")
     cols = _map_columns(df, ["cycle", "time", "voltage", "current", "temperature"])
     num = df[[cols[k] for k in ("cycle", "time", "voltage", "current", "temperature")]].apply(
         pd.to_numeric, errors="coerce"
@@ -81,8 +81,8 @@ def load_raw_csv(
     bad = int(num.isna().any(axis=1).sum())
     if bad > 0.2 * len(num):
         raise DataValidationError(
-            f"{bad} of {len(num)} rows have non-numeric or empty values.",
-            "Check for text in numeric columns.",
+            f"{bad} lignes sur {len(num)} contiennent des valeurs vides ou non numériques.",
+            "Vérifiez qu'il n'y a pas de texte dans les colonnes numériques.",
         )
     keep = ~num.isna().any(axis=1)
     num = num[keep]
@@ -110,8 +110,8 @@ def load_raw_csv(
         cycles.append(Cycle(int(idx), ctype, ambient_temperature, float(t[0]), series))
     if not any(c.type == "discharge" for c in cycles):
         raise DataValidationError(
-            "No discharge cycles found (current should be negative while discharging).",
-            "If your logger uses positive discharge current, flip its sign.",
+            "Aucun cycle de décharge trouvé (le courant doit être négatif pendant la décharge).",
+            "Si votre enregistreur note la décharge en positif, inversez le signe du courant.",
         )
     return Battery(battery_id, "unknown", nominal_capacity or 0.0, 0.0, "vehicle", "Ah", cycles)
 
@@ -120,18 +120,19 @@ def check_units(voltage: np.ndarray, current: np.ndarray, temperature: np.ndarra
     """Plausibility checks for cell-level raw data; raises DataValidationError with a hint."""
     if np.nanmin(voltage) < 0 or np.nanmax(voltage) > 5.0:
         raise DataValidationError(
-            "Voltages are outside the 0-5 V range expected for a single Li-ion cell.",
-            "Raw mode expects cell-level data in volts (not millivolts or pack voltage).",
+            "Tensions hors de la plage 0-5 V attendue pour une cellule Li-ion.",
+            "Le mode brut attend des données de cellule en volts "
+            "(pas en millivolts ni la tension de la batterie entière).",
         )
     if np.nanmax(np.abs(current)) > 200:
         raise DataValidationError(
-            "Currents above 200 A look unrealistic for cell data.",
-            "Check that current is in amperes, not milliamperes.",
+            "Des courants au-dessus de 200 A sont irréalistes pour une cellule.",
+            "Vérifiez que le courant est en ampères, pas en milliampères.",
         )
     if np.nanmin(temperature) < -40 or np.nanmax(temperature) > 90:
         raise DataValidationError(
-            "Temperatures outside -40..90 deg C.",
-            "Check that temperature is in Celsius (not Kelvin/Fahrenheit).",
+            "Températures hors de la plage -40..90 °C.",
+            "Vérifiez que la température est en Celsius (pas en Kelvin ni Fahrenheit).",
         )
 
 

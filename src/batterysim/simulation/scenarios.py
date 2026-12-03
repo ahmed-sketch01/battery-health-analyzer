@@ -63,28 +63,28 @@ def habit_variants(base: UsageProfile) -> dict[str, tuple[str, UsageProfile]]:
     """Alternative habits to compare against the current profile (Person A)."""
     lo, hi = base.soc_window
     return {
-        "Gentler charging": (
-            "Charge to 80% day-to-day and use fast charging only on trips.",
+        "Recharge plus douce": (
+            "Charger à 80 % au quotidien et réserver la recharge rapide aux voyages.",
             replace(
                 base,
                 soc_window=(max(lo, 0.2), min(hi, 0.8)),
                 fast_charge_share=min(base.fast_charge_share, 0.05),
             ),
         ),
-        "Less fast charging": (
-            "Halve the share of DC fast charging.",
+        "Moins de recharge rapide": (
+            "Diviser par deux la part de recharge rapide (DC).",
             replace(base, fast_charge_share=base.fast_charge_share / 2),
         ),
-        "Lower charge limit": (
-            "Set the daily charge limit to 80% instead of higher.",
+        "Limite de charge plus basse": (
+            "Régler la limite de charge quotidienne à 80 % au lieu de plus.",
             replace(base, soc_window=(lo, min(hi, 0.8))),
         ),
-        "Avoid deep discharges": (
-            "Plug in before dropping below 20%.",
+        "Éviter les décharges profondes": (
+            "Brancher avant de descendre sous 20 %.",
             replace(base, soc_window=(max(lo, 0.2), hi)),
         ),
-        "Park in shade / garage": (
-            "Keep the car cooler when parked in hot weather.",
+        "Garer à l'ombre / au garage": (
+            "Garder la voiture au frais quand elle est garée par forte chaleur.",
             replace(base, climate="temperate" if base.climate == "hot" else base.climate),
         ),
     }

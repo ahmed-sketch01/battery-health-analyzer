@@ -1,6 +1,7 @@
 """Service layer: build a :class:`HealthReport` for each input level (UI-agnostic facade).
 
 Every number shown on screen or exported comes from the returned ``HealthReport``.
+User-facing text is in French; internal codes (provenance, verdict keys, statuses) stay in English.
 """
 
 from __future__ import annotations
@@ -31,30 +32,44 @@ from batterysim.simulation.scenarios import habit_variants, run_scenario
 THRESHOLD = 0.8
 
 COMMON_ASSUMPTIONS = [
-    "End of life is defined here as 80% State of Health (SoH); many cars remain usable below that.",
-    "Aging model: semi-empirical calendar + cycle fade with Arrhenius temperature dependence, calibrated "
-    "to published fleet averages (~1.8%/year); not specific to your car's make or cell chemistry.",
-    "Battery temperature assumed halfway between outside air and 25 C (thermally managed pack).",
-    "Future habits are assumed to stay as entered.",
-    "Projected ranges are 10th-90th percentiles of an ensemble that varies starting health and aging "
-    "rates (+/-25%). They are estimates, not guarantees.",
+    "La fin de vie est définie ici à 80 % d'état de santé (SoH) ; beaucoup de voitures restent utilisables en dessous.",
+    "Modèle de vieillissement : usure calendaire + usure par cycles, dépendance à la température (loi d'Arrhenius), "
+    "calibré sur des moyennes de flottes publiées (~1,8 %/an) ; il n'est pas propre à votre modèle ni à sa chimie.",
+    "Température de la batterie supposée à mi-chemin entre l'air extérieur et 25 °C (batterie régulée).",
+    "Vos habitudes futures sont supposées identiques à celles saisies.",
+    "Les fourchettes projetées sont les percentiles 10-90 d'un ensemble de simulations qui fait varier la santé "
+    "de départ et les vitesses de vieillissement (±25 %). Ce sont des estimations, pas des garanties.",
 ]
+
+PROV_FR = {"measured": "mesuré", "reference": "référence", "model": "estimation du modèle", "synthetic": "synthétique"}
 
 
 def condition_label(soh: float) -> str:
     if soh >= 0.95:
-        return "Excellent condition"
+        return "Excellent état"
     if soh >= 0.88:
-        return "Good condition"
+        return "Bon état"
     if soh >= 0.80:
-        return "Fair condition"
-    return "Worn - below 80%"
+        return "État correct"
+    return "Usée - sous 80 %"
+
+
+def years_text(r: Range) -> str:
+    """Plain-language lifetime range (handles 'already below' and 'beyond horizon')."""
+    if r.unit == "cycles":
+        return "déjà sous 80 %" if r.high <= 0 else f"{r.low:.0f} à {r.high:.0f} cycles"
+    if r.high <= 0:
+        return "déjà sous 80 %"
+    if r.low >= 24.9:
+        return "plus de 25 ans"
+    hi = f"{r.high:.1f}".replace(".", ",") if r.high < 24.9 else "25+"
+    return f"{r.low:.1f}".replace(".", ",") + f" à {hi} ans"
 
 
 def _scenarios(
     vehicle: VehicleInfo, usage: UsageProfile, band: tuple[float, float, float], persona: str
 ) -> tuple[ScenarioResult, list[ScenarioResult], list[dict[str, object]]]:
-    base = run_scenario("Current habits", "Your habits as entered.", usage, vehicle.battery_kwh, band)
+    base = run_scenario("Habitudes actuelles", "Vos habitudes telles que saisies.", usage, vehicle.battery_kwh, band)
     variants = []
     for name, (desc, u) in habit_variants(usage).items():
         if u == usage:
@@ -72,20 +87,20 @@ def _ode_method_note(vehicle: VehicleInfo, usage: UsageProfile, soh0: float) -> 
             v = aging.project(usage, vehicle.battery_kwh, soh0, years=10, h_days=h, method=m).soh[-1, 0]
             rows.append(
                 {
-                    "method": m,
-                    "step_days": h,
-                    "SoH_after_10y_%": round(100 * v, 5),
-                    "abs_error_vs_ref": abs(v - ref),
+                    "méthode": m,
+                    "pas (jours)": h,
+                    "SoH après 10 ans (%)": round(100 * v, 5),
+                    "erreur abs. vs référence": abs(v - ref),
                 }
             )
     return MethodNote(
-        "Aging projection",
-        "RK4 (h = 7 days) with Forward Euler comparison",
-        "dL/dt = f_T(T(t)) (k_cal f_SoC + k_cyc f_fast f_DoD N_FEC) / (1 + L/L_s),  SoH = 1 - L",
-        "The capacity-loss ODE has a seasonal (time-varying) temperature term, so it is integrated "
-        "numerically. The whole uncertainty ensemble is one vector state. Reference solution: RK4 with "
-        "h = 0.5 day. Euler's error shrinks ~linearly with h, RK4's ~h^4.",
-        f"RK4 at h = 7 d: |error| ~ {rows[4]['abs_error_vs_ref']:.1e} in SoH after 10 years.",
+        "Projection du vieillissement",
+        "RK4 (h = 7 jours) comparé à Euler explicite",
+        "dL/dt = f_T(T(t)) (k_cal f_SoC + k_cyc f_rapide f_DoD N_FEC) / (1 + L/L_s),  SoH = 1 - L",
+        "L'équation de perte de capacité contient une température saisonnière (variable dans le temps), elle est "
+        "donc intégrée numériquement. Tout l'ensemble d'incertitude est un seul vecteur d'état. Solution de "
+        "référence : RK4 avec h = 0,5 jour. L'erreur d'Euler diminue ~ comme h, celle de RK4 ~ comme h⁴.",
+        f"RK4 à h = 7 j : |erreur| ~ {rows[4]['erreur abs. vs référence']:.1e} sur le SoH après 10 ans.",
         "model",
         rows,
     )
@@ -107,21 +122,21 @@ def _root_note(scn: ScenarioResult) -> MethodNote:
         for name, r in res.items():
             rows.append(
                 {
-                    "solver": name,
-                    "root_years": r.root,
-                    "iterations": r.iterations,
-                    "f_evals": r.function_evals,
-                    "residual": r.residual,
-                    "status": r.status,
+                    "méthode": name,
+                    "racine (années)": r.root,
+                    "itérations": r.iterations,
+                    "évaluations de f": r.function_evals,
+                    "résidu": r.residual,
+                    "statut": r.status,
                 }
             )
     return MethodNote(
-        "Time until 80% SoH",
-        "Root finding on the projected SoH curve",
-        "Solve g(t) = SoH(t) - 0.80 = 0",
-        "The median projected curve is interpolated piecewise (PCHIP - no overshoot) and the crossing is "
-        "found with bisection, Newton (finite-difference derivative) and secant; all three must agree.",
-        "Solver tolerance 1e-9 years; the uncertainty of the answer is dominated by the model, not the solver.",
+        "Temps avant 80 % de SoH",
+        "Recherche de racine sur la courbe de SoH projetée",
+        "Résoudre g(t) = SoH(t) - 0,80 = 0",
+        "La courbe médiane projetée est interpolée par morceaux (PCHIP, sans dépassement) et le passage est "
+        "trouvé par dichotomie, Newton (dérivée par différences finies) et sécante ; les trois doivent concorder.",
+        "Tolérance 1e-9 an ; l'incertitude du résultat vient du modèle, pas du solveur.",
         "model",
         rows,
     )
@@ -134,6 +149,7 @@ def _common_report(
     persona: str,
     level: int,
     confidence: str,
+    provenance: str,
 ) -> HealthReport:
     base, variants, ranking = _scenarios(vehicle, usage, band, persona)
     lo, mid, hi = band
@@ -141,21 +157,25 @@ def _common_report(
     r_inc = aging.resistance_increase(mid)
     km_yr = usage.km_per_week * 52.18
     yr = base.years_to_80
-    years_txt = f"{yr.low:.1f} - {yr.high:.1f} years" if yr.high < 24.9 else f"more than {yr.low:.0f} years"
+    if mid < THRESHOLD:
+        meaning = (
+            "La batterie a perdu plus de 20 % de sa capacité : l'autonomie est nettement réduite. "
+            "Elle peut rester utilisable, mais un contrôle professionnel est conseillé."
+        )
+    else:
+        meaning = (
+            "Votre batterie devrait encore bien fonctionner longtemps. Avec vos habitudes actuelles, elle "
+            f"atteindrait 80 % de santé dans environ {years_text(yr)}."
+        )
     rep = HealthReport(
         soh=soh,
         remaining_life_range=yr,
-        remaining_km_range=base.km_to_80,
+        remaining_km_range=base.km_to_80 if yr.high > 0 else None,
         confidence=confidence,  # type: ignore[arg-type]
         input_level=level,
         persona=persona,  # type: ignore[arg-type]
-        headline=f"{condition_label(mid)}: about {mid:.0%} of original capacity",
-        meaning=(
-            f"Your battery should keep working well for a long time. At your current habits it is "
-            f"estimated to reach 80% health in roughly {years_txt}."
-            if mid >= 0.8
-            else "The battery has lost more than 20% of its capacity; range is noticeably reduced."
-        ),
+        headline=f"{condition_label(mid)} : environ {mid * 100:.0f} % de la capacité d'origine",
+        meaning=meaning,
         vehicle=vehicle,
         usage=usage,
     )
@@ -167,25 +187,26 @@ def _common_report(
         "mileage_km": vehicle.mileage_km,
         "km_per_year": km_yr,
         "condition": condition_label(mid),
+        "provenance": provenance,
     }
     rep.scenarios = [base, *variants]
     rep.habit_ranking = ranking
     rep.findings.append(
         Finding(
-            f"Internal resistance estimated about {100 * r_inc:.0f}% higher than new (model-based; not measured). "
-            "Higher resistance mainly reduces peak power and fast-charge speed.",
+            f"Résistance interne estimée à environ +{100 * r_inc:.0f} % par rapport au neuf (estimation du modèle, "
+            "non mesurée). Elle réduit surtout la puissance maximale et la vitesse de recharge rapide.",
             "model",
         )
     )
     if ranking and float(ranking[0]["years_gained"]) > 0.25:  # type: ignore[arg-type]
         rep.recommendations.append(str(ranking[0]["text"]))
     rep.recommendations += [
-        "Day to day, keep the charge between about 20% and 80%; charge to 100% before long trips.",
-        "Avoid leaving the car parked at a very high charge in hot weather.",
+        "Au quotidien, gardez la charge entre environ 20 % et 80 % ; chargez à 100 % avant les longs trajets.",
+        "Évitez de laisser la voiture garée longtemps très chargée par forte chaleur.",
     ]
     if usage.fast_charge_share > 0.3:
         rep.recommendations.append(
-            "Fast charging is fine on trips; using home/AC charging day-to-day reduces stress."
+            "La recharge rapide est très bien en voyage ; au quotidien, la recharge à domicile (AC) use moins."
         )
     rep.methods += [_ode_method_note(vehicle, usage, mid), _root_note(base)]
     rep.assumptions = list(COMMON_ASSUMPTIONS)
@@ -193,11 +214,11 @@ def _common_report(
         rep.buyer_verdict = buyer_verdict(
             soh, vehicle.age_years, vehicle.mileage_km, usage.climate, usage.fast_charge_share, level
         )
-        v = rep.buyer_verdict["verdict"]
-        rep.headline = f"Battery health looks {v} for its age and mileage"
+        label = rep.buyer_verdict["label"]
+        rep.headline = f"Santé de la batterie {label} pour son âge et son kilométrage"
         rep.meaning = (
-            f"Estimated {mid:.0%} of original capacity (range {lo:.0%}-{hi:.0%}); "
-            f"expected around {rep.buyer_verdict['expected']:.0f}% for this age and mileage."
+            f"Estimée à {mid * 100:.0f} % de la capacité d'origine (fourchette {lo * 100:.0f}-{hi * 100:.0f} %) ; "
+            f"on attend environ {rep.buyer_verdict['expected']:.0f} % pour cet âge et ce kilométrage."
         )
     return rep
 
@@ -205,12 +226,12 @@ def _common_report(
 def _reference_note(vehicle: VehicleInfo, usage: UsageProfile) -> MethodNote:
     ref = expected_soh(vehicle.age_years, vehicle.mileage_km, usage.climate, usage.fast_charge_share)
     return MethodNote(
-        "Current health (Level 1)",
-        "Reference fleet curve (no measurement of your battery)",
-        f"SoH = 100 - {A_CAL}·age·k_climate - {A_KM}·(km/10,000)·k_fast  (+/- (1.5 + 0.6·age) points)",
-        "Smooth curve fitted to published fleet averages (Geotab 2020/2024; see Data sources). "
-        "It describes a typical car, not yours.",
-        f"Band {ref.low:.1f}-{ref.high:.1f}% reflects fleet scatter.",
+        "Santé actuelle (niveau 1)",
+        "Courbe de référence de flottes (votre batterie n'est pas mesurée)",
+        f"SoH = 100 - {A_CAL}·âge·k_climat - {A_KM}·(km/10 000)·k_rapide  (± (1,5 + 0,6·âge) points)",
+        "Courbe lissée ajustée sur des moyennes de flottes publiées (Geotab 2020/2024 ; voir Sources de données). "
+        "Elle décrit une voiture typique, pas la vôtre.",
+        f"La bande {ref.low:.1f}-{ref.high:.1f} % reflète la dispersion entre véhicules.",
         "reference",
     )
 
@@ -220,24 +241,25 @@ def analyze_simple(vehicle: VehicleInfo, usage: UsageProfile, persona: str = "ow
     usage.validate()
     ref = expected_soh(vehicle.age_years, vehicle.mileage_km, usage.climate, usage.fast_charge_share)
     band = (ref.low / 100, ref.expected / 100, ref.high / 100)
-    rep = _common_report(vehicle, usage, band, persona, 1, "Indicative")
+    rep = _common_report(vehicle, usage, band, persona, 1, "Indicative", "reference")
     rep.methods.insert(0, _reference_note(vehicle, usage))
     rep.findings.insert(
         0,
         Finding(
-            f"Estimated health about {ref.expected:.0f}% (likely {ref.low:.0f}-{ref.high:.0f}%), based on typical "
-            "cars of the same age and mileage - your battery itself was not measured.",
+            f"Santé estimée à environ {ref.expected:.0f} % (probablement {ref.low:.0f}-{ref.high:.0f} %), d'après des "
+            "voitures typiques du même âge et kilométrage - votre batterie elle-même n'a pas été mesurée.",
             "reference",
         ),
     )
     rep.data_provenance = {
-        "Current health": "reference (fleet averages)",
-        "Projection": "model-based estimate",
-        "Resistance": "model-based estimate",
+        "Santé actuelle": "référence (moyennes de flottes)",
+        "Projection": "estimation du modèle",
+        "Résistance": "estimation du modèle",
     }
     rep.improve_confidence = [
-        "Upload an OBD-app export or a professional battery test (Level 2) to move to Good confidence.",
-        "The car's own SoH reading (if the dashboard or app shows one) narrows the range a lot.",
+        "Importez un export d'application OBD ou un test de batterie professionnel (niveau 2) "
+        "pour une confiance Bonne.",
+        "La valeur de SoH affichée par la voiture (tableau de bord ou application) réduit beaucoup la fourchette.",
     ]
     return rep
 
@@ -254,12 +276,12 @@ def analyze_diagnostic(
     s = min(reading.soh_percent, 100.0) / 100
     unc = 0.025  # typical BMS / test-report SoH uncertainty (assumption)
     band = (max(0.4, s - unc), s, min(1.0, s + unc))
-    rep = _common_report(vehicle, usage, band, persona, 2, "Good")
+    rep = _common_report(vehicle, usage, band, persona, 2, "Good", "measured")
     rep.findings.insert(
         0,
         Finding(
-            f"Diagnostic State of Health {reading.soh_percent:.1f}% (treated as +/-2.5 points to allow for "
-            "BMS estimation error).",
+            f"État de santé du diagnostic : {reading.soh_percent:.1f} % (compté ±2,5 points pour tenir compte de "
+            "l'erreur d'estimation du BMS).",
             "measured",
         ),
     )
@@ -269,7 +291,7 @@ def analyze_diagnostic(
         sp = reading.cell_spread_mv
         rep.findings.append(
             Finding(
-                f"Cell voltage spread {sp:.0f} mV (" + ("normal)." if sp <= 50 else "elevated)."),
+                f"Écart de tension entre cellules : {sp:.0f} mV (" + ("normal)." if sp <= 50 else "élevé)."),
                 "measured",
                 "good" if sp <= 50 else "warn",
             )
@@ -281,22 +303,23 @@ def analyze_diagnostic(
         cr = degradation.threshold_crossing(fit, THRESHOLD)
         rows = [
             {
-                "solver": k,
-                "root_km": r.root,
-                "iterations": r.iterations,
-                "residual": r.residual,
-                "status": r.status,
+                "méthode": k,
+                "racine (km)": r.root,
+                "itérations": r.iterations,
+                "résidu": r.residual,
+                "statut": r.status,
             }
             for k, r in cr.solvers.items()
         ]
         rep.methods.append(
             MethodNote(
-                "Trend of your own readings",
-                "Linear least squares (QR) + root finding",
-                fit.formula().replace("x", "km") + "  ;  solve SoH(km) = 0.80",
-                f"{len(km)} readings fitted; RMSE {100 * fit.rmse:.2f} points. A straight line is a simple, "
-                "stable choice for few, noisy readings (a high-degree curve would chase the noise).",
-                "Straight-line extrapolation ignores the usual slowing of fade, so it tends to be pessimistic.",
+                "Tendance de vos propres relevés",
+                "Moindres carrés linéaires (QR) + recherche de racine",
+                fit.formula().replace("x", "km") + "  ;  résoudre SoH(km) = 0,80",
+                f"{len(km)} relevés ajustés ; RMSE {100 * fit.rmse:.2f} points. Une droite est un choix simple et "
+                "stable pour peu de relevés bruités (une courbe de haut degré suivrait le bruit).",
+                "L'extrapolation en ligne droite ignore le ralentissement habituel de l'usure : elle est plutôt "
+                "pessimiste.",
                 "measured",
                 rows,
             )
@@ -310,26 +333,24 @@ def analyze_diagnostic(
         if cr.x_cross is not None:
             rep.findings.append(
                 Finding(
-                    f"Extrapolating your own {len(km)} readings in a straight line reaches 80% near "
-                    f"{cr.x_cross:,.0f} km (simple trend cross-check).",
+                    f"En prolongeant vos {len(km)} relevés en ligne droite, 80 % serait atteint vers "
+                    f"{cr.x_cross:,.0f} km (simple vérification de tendance).".replace(",", " "),
                     "measured",
                 )
             )
     rep.data_provenance = {
-        "Current health": "measured (diagnostic report)",
-        "Projection": "model-based estimate",
-        "Resistance": "model-based estimate",
+        "Santé actuelle": "mesuré (rapport de diagnostic)",
+        "Projection": "estimation du modèle",
+        "Résistance": "estimation du modèle",
     }
     rep.improve_confidence = [
-        "Several readings over time (e.g. every 10,000 km) let the app fit your own degradation trend.",
-        "A raw capacity test (Level 3) gives the highest confidence.",
+        "Plusieurs relevés dans le temps (par ex. tous les 10 000 km) permettent d'ajuster votre propre tendance.",
+        "Un test de capacité brut (niveau 3) donne la confiance la plus élevée.",
     ]
     return rep
 
 
-def analyze_raw(
-    battery: Battery, persona: str = "owner", analysis: RawAnalysis | None = None
-) -> HealthReport:
+def analyze_raw(battery: Battery, persona: str = "owner", analysis: RawAnalysis | None = None) -> HealthReport:
     """Level 3: raw time series (lab or logged cell data). Life is reported in cycles."""
     a = analysis or analyze_battery(battery)
     s = a.soh
@@ -341,17 +362,17 @@ def analyze_raw(
     if a.observed_crossing is not None:
         life = Range(0.0, 0.0, 0.0, "cycles")
         meaning = (
-            f"The capacity already fell below 80% at about cycle {a.observed_crossing:.0f} "
-            "(found by root-finding on the measured curve)."
+            f"La capacité est déjà passée sous 80 % vers le cycle {a.observed_crossing:.0f} "
+            "(trouvé par recherche de racine sur la courbe mesurée)."
         )
     else:
-        life = Range(
-            max(0.0, unc.p10 - cyc_now), max(0.0, unc.p50 - cyc_now), max(0.0, unc.p90 - cyc_now), "cycles"
-        )
+        life = Range(max(0.0, unc.p10 - cyc_now), max(0.0, unc.p50 - cyc_now), max(0.0, unc.p90 - cyc_now), "cycles")
         meaning = (
-            f"About {life.low:.0f}-{life.high:.0f} more full cycles until 80% health "
-            "(estimate from the measured trend)."
+            f"Encore environ {life.low:.0f} à {life.high:.0f} cycles complets avant 80 % de santé "
+            "(estimation à partir de la tendance mesurée)."
         )
+    is_syn = battery.source == "synthetic"
+    prov = "synthetic" if is_syn else "measured"
     rep = HealthReport(
         soh=Range(*band, "fraction"),
         remaining_life_range=life,
@@ -359,12 +380,10 @@ def analyze_raw(
         confidence="High",
         input_level=3,
         persona=persona,  # type: ignore[arg-type]
-        headline=f"{condition_label(last)}: {last:.0%} of initial capacity "
-        + ("(synthetic demo data)" if battery.source == "synthetic" else "(measured)"),
+        headline=f"{condition_label(last)} : {last * 100:.0f} % de la capacité initiale "
+        + ("(données de démonstration synthétiques)" if is_syn else "(mesuré)"),
         meaning=meaning,
     )
-    is_syn = battery.source == "synthetic"
-    prov = "synthetic" if is_syn else "measured"
     rep.metrics = {
         "capacity_retained_pct": tuple(100 * b for b in band),
         "capacity_ah": a.records[-1].capacity,
@@ -375,6 +394,7 @@ def analyze_raw(
         "condition": condition_label(last),
         "observed_crossing_cycle": a.observed_crossing,
         "projected_crossing_cycle": (unc.p10, unc.p50, unc.p90),
+        "provenance": prov,
     }
     rep.trend = {"x_cycle": a.cycles.tolist(), "soh": s.tolist()}
     fit = a.fits[a.best_model]
@@ -382,122 +402,123 @@ def analyze_raw(
     rep.trend["fit_x"], rep.trend["fit_soh"] = fx.tolist(), fit.predict(fx).tolist()
     rep.findings = [
         Finding(
-            f"Capacity computed by integrating the measured current: {a.records[-1].capacity:.3f} Ah now vs "
-            f"{a.records[0].capacity:.3f} Ah initially.",
+            f"Capacité calculée en intégrant le courant mesuré : {a.records[-1].capacity:.3f} Ah aujourd'hui contre "
+            f"{a.records[0].capacity:.3f} Ah au départ.",
             prov,
         ),
     ]
     if a.resistance_growth is not None:
         rep.findings.append(
             Finding(
-                f"Internal resistance (from the voltage step at load start) up "
-                f"{100 * a.resistance_growth:.0f}% vs the first cycles.",
+                f"Résistance interne (saut de tension au début de la décharge) en hausse de "
+                f"{100 * a.resistance_growth:.0f} % par rapport aux premiers cycles.",
                 prov,
             )
         )
     if is_syn:
         rep.findings.append(
-            Finding("This is SYNTHETIC demonstration data produced by the simulator.", "synthetic", "warn")
+            Finding(
+                "Ce sont des données de démonstration SYNTHÉTIQUES produites par le simulateur.", "synthetic", "warn"
+            )
         )
     rep.findings.append(
         Finding(
-            "These are cell-level results. A full EV pack contains hundreds of cells, a management system and "
-            "thermal control; cell cycles are not directly equal to pack years.",
+            "Résultats au niveau d'une cellule. Une batterie de VE complète contient des centaines de cellules, un "
+            "système de gestion et une régulation thermique : des cycles de cellule ne valent pas des années de "
+            "batterie.",
             "model",
             "warn",
         )
     )
     rep.recommendations = [
-        "Use the trend and cycle range to plan testing or second-life decisions; "
-        "re-run the analysis as more cycles are logged."
+        "Utilisez la tendance et la fourchette de cycles pour planifier des tests ou une seconde vie ; "
+        "relancez l'analyse quand de nouveaux cycles sont enregistrés."
     ]
-    # transparency notes
-    cap_rows = [
-        {k: (round(v, 6) if isinstance(v, float) else v) for k, v in r.items()} for r in a.capacity_check
-    ]
+    cap_rows = [{k: (round(v, 6) if isinstance(v, float) else v) for k, v in r.items()} for r in a.capacity_check]
     rep.methods = [
         MethodNote(
-            "Capacity from current",
-            "Trapezoidal rule (irregular steps) vs Simpson after PCHIP resampling",
+            "Capacité à partir du courant",
+            "Méthode des trapèzes (pas irréguliers) comparée à Simpson après rééchantillonnage PCHIP",
             "Q = (1/3600) ∫ -I(t) dt ≈ Σ Δt_k (I_k + I_k+1)/2",
-            "Samples are irregular, so Simpson's rule cannot be used directly; we resample with a monotone "
-            "piecewise-cubic (PCHIP) and compare.",
-            f"Max |trapezoid - Simpson| = {a.method_comparison['max_abs_trap_minus_simpson_ah']:.2e} Ah; "
-            f"mean relative difference vs dataset-recorded capacity = "
+            "Les mesures sont irrégulières : la règle de Simpson ne s'applique pas directement ; on rééchantillonne "
+            "avec une cubique par morceaux monotone (PCHIP) puis on compare.",
+            f"Max |trapèzes - Simpson| = {a.method_comparison['max_abs_trap_minus_simpson_ah']:.2e} Ah ; "
+            f"écart relatif moyen avec la capacité enregistrée = "
             f"{a.method_comparison['mean_rel_err_vs_recorded']:.2e}.",
             prov,
             cap_rows,
         ),
         MethodNote(
-            "Discharge-curve alignment",
-            "Piecewise interpolation (linear / PCHIP / natural spline)",
-            "V(q) on a common depth-of-discharge grid",
-            "Hold-out test: predict every other sample from its neighbours. A global high-degree "
-            "polynomial is deliberately NOT used on noisy data (Runge's phenomenon / noise amplification).",
-            ", ".join(f"{k}: {v * 1000:.2f} mV" for k, v in a.interpolation_holdout.items()),
+            "Alignement des courbes de décharge",
+            "Interpolation par morceaux (linéaire / PCHIP / spline naturelle)",
+            "V(q) sur une grille commune de profondeur de décharge",
+            "Test de validation : on prédit un point sur deux à partir de ses voisins. Un polynôme global de haut "
+            "degré n'est volontairement PAS utilisé sur des données bruitées (phénomène de Runge, amplification du "
+            "bruit).",
+            ", ".join(f"{k} : {v * 1000:.2f} mV" for k, v in a.interpolation_holdout.items()),
             prov,
         ),
         MethodNote(
-            "Degradation trend",
-            f"Least squares (QR); selected model: {a.best_model} (by back-test error)",
+            "Tendance de dégradation",
+            f"Moindres carrés (QR) ; modèle retenu : {a.best_model} (selon l'erreur de back-test)",
             fit.formula().replace("x", "n"),
-            "Spikes from capacity regeneration are removed with a running median before fitting.",
-            f"In-sample RMSE {100 * fit.rmse:.2f} SoH points, R² = {fit.r2:.3f}.",
+            "Les pics de régénération de capacité sont retirés par une médiane glissante avant l'ajustement.",
+            f"RMSE sur les données {100 * fit.rmse:.2f} points de SoH, R² = {fit.r2:.3f}.",
             "model",
-            [{"model": m, "rmse_pts": 100 * f.rmse, "r2": f.r2} for m, f in a.fits.items()],
+            [{"modèle": m, "rmse (points)": 100 * f.rmse, "r2": f.r2} for m, f in a.fits.items()],
         ),
         MethodNote(
-            "80% threshold crossing",
-            "Bisection vs Newton-Raphson vs Secant",
-            "Solve g(n) = SoH_fit(n) - 0.80 = 0",
-            a.crossing.message or f"Status: {a.crossing.status}.",
+            "Passage du seuil de 80 %",
+            "Dichotomie, Newton-Raphson et sécante",
+            "Résoudre g(n) = SoH_ajusté(n) - 0,80 = 0",
+            f"Statut : {a.crossing.status}.",
             "",
             "model",
             [
                 {
-                    "solver": k,
-                    "root_cycle": r.root,
-                    "iterations": r.iterations,
-                    "f_evals": r.function_evals,
-                    "residual": r.residual,
-                    "status": r.status,
+                    "méthode": k,
+                    "racine (cycle)": r.root,
+                    "itérations": r.iterations,
+                    "évaluations de f": r.function_evals,
+                    "résidu": r.residual,
+                    "statut": r.status,
                 }
                 for k, r in a.crossing.solvers.items()
             ],
         ),
         MethodNote(
-            "Uncertainty",
-            "Ensemble: models x fitting windows x residual bootstrap",
-            "Report P10 / P50 / P90 of the crossing cycle",
-            f"{a.uncertainty.samples.size} ensemble members; "
-            f"{a.uncertainty.fraction_not_reached:.0%} did not reach 80% within the horizon.",
+            "Incertitude",
+            "Ensemble : modèles x fenêtres d'ajustement x bootstrap des résidus",
+            "On rapporte les percentiles P10 / P50 / P90 du cycle de passage",
+            f"{a.uncertainty.samples.size} membres ; "
+            f"{100 * a.uncertainty.fraction_not_reached:.0f} % n'atteignent pas 80 % dans l'horizon.",
             f"P10-P90 = {unc.p10:.0f}-{unc.p90:.0f} cycles.",
             "model",
             a.uncertainty.table,
         ),
         MethodNote(
             "Back-test",
-            "Fit on early cycles, score on held-out later cycles",
-            "RMSE / MAE / max error on the held-out part; crossing error if the data crossed 80%",
-            "Honest out-of-sample error of the forecasting approach.",
+            "Ajustement sur les premiers cycles, évaluation sur les cycles suivants mis de côté",
+            "RMSE / MAE / erreur max sur la partie mise de côté ; erreur sur le passage si les données passent 80 %",
+            "Erreur honnête, hors échantillon, de la méthode de prévision.",
             "",
             "model",
             [{k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items()} for r in a.backtest],
         ),
     ]
     rep.assumptions = [
-        "Capacity reference = mean of the first 3 discharge cycles.",
-        "One discharge cycle counts as one cycle; lab cycles (full depth, constant current) are harsher "
-        "than typical driving, so cycle counts do not convert directly into years of EV use.",
-        "Cell results are not scaled to a pack: doing so would need pack configuration, balancing and "
-        "thermal data that raw cell logs do not contain.",
+        "Capacité de référence = moyenne des 3 premières décharges.",
+        "Une décharge compte pour un cycle ; les cycles de laboratoire (décharge complète, courant constant) sont "
+        "plus sévères que la conduite, ils ne se convertissent donc pas directement en années d'usage.",
+        "Les résultats de cellule ne sont pas extrapolés à une batterie complète : il faudrait la configuration, "
+        "l'équilibrage et les données thermiques de la batterie, absents des mesures de cellule.",
         *a.notes,
     ]
     rep.data_provenance = {
-        "Capacity & SoH": prov + (" (simulator)" if is_syn else " (integrated)"),
-        "Trend & crossing": "model-based estimate from " + prov + " data",
+        "Capacité et SoH": PROV_FR[prov] + (" (simulateur)" if is_syn else " (intégré)"),
+        "Tendance et passage": "estimation du modèle à partir de données " + PROV_FR[prov] + "s",
     }
-    rep.improve_confidence = ["More cycles (especially closer to 80%) narrow the projection range."]
+    rep.improve_confidence = ["Davantage de cycles (surtout proches de 80 %) resserrent la fourchette."]
     return rep
 
 
@@ -508,5 +529,7 @@ DEMO_USAGE = UsageProfile(fast_charge_share=0.2, soc_window=(0.15, 0.9), climate
 def demo_report(persona: str = "owner") -> HealthReport:
     """Level-1 demo battery for instant exploration (clearly labelled as demo)."""
     rep = analyze_simple(DEMO_VEHICLE, DEMO_USAGE, persona)
-    rep.findings.insert(0, Finding("Demo battery: example inputs, not your car.", "synthetic", "warn"))
+    rep.findings.insert(
+        0, Finding("Batterie de démonstration : valeurs d'exemple, pas votre voiture.", "synthetic", "warn")
+    )
     return rep

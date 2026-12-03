@@ -77,17 +77,20 @@ def load_nasa_csv(battery_id: str, root: str | Path = DEFAULT_ROOT) -> Battery:
     """Load all cycles of one battery from the CSV dataset into a :class:`Battery` (source ``"lab"``)."""
     meta_path = find_metadata(root)
     if meta_path is None:
-        raise DataValidationError("NASA metadata.csv not found.", "See docs/data-sources.md for the folder layout.")
+        raise DataValidationError(
+            "Fichier metadata.csv de la NASA introuvable.",
+            "Voir docs/data-sources.md pour l'organisation des dossiers.",
+        )
     try:
         meta = pd.read_csv(meta_path)
     except Exception as exc:
-        raise DataValidationError("Could not read metadata.csv.") from exc
+        raise DataValidationError("Impossible de lire metadata.csv.") from exc
     missing = {"type", "battery_id", "filename"} - set(meta.columns)
     if missing:
-        raise DataValidationError(f"metadata.csv is missing column(s): {', '.join(sorted(missing))}.")
+        raise DataValidationError(f"Il manque des colonnes dans metadata.csv : {', '.join(sorted(missing))}.")
     rows = meta[meta["battery_id"].astype(str) == battery_id]
     if rows.empty:
-        raise DataValidationError(f"Battery {battery_id} is not in metadata.csv.")
+        raise DataValidationError(f"La batterie {battery_id} n'est pas dans metadata.csv.")
     if "test_id" in rows.columns:
         rows = rows.sort_values("test_id", kind="stable")
     data_dir = meta_path.parent / "data"
@@ -119,8 +122,10 @@ def load_nasa_csv(battery_id: str, root: str | Path = DEFAULT_ROOT) -> Battery:
         cap = _num(r.get("Capacity")) if ctype == "discharge" else None
         cycles.append(Cycle(i, ctype, amb, start - t_first, series, cap, res))  # type: ignore[arg-type]
     if not any(c.type == "discharge" and c.series is not None for c in cycles):
-        raise DataValidationError(f"No discharge cycle files found for {battery_id}.",
-                                  "Check that the data/ folder sits next to metadata.csv.")
+        raise DataValidationError(
+            f"Aucun fichier de décharge trouvé pour {battery_id}.",
+            "Vérifiez que le dossier data/ est à côté de metadata.csv.",
+        )
     return Battery(battery_id, "Li-ion 18650 (NASA PCoE)", 2.0, 0.0, "lab", "Ah", cycles)
 
 
@@ -133,12 +138,27 @@ def write_nasa_csv(battery: Battery, root: str | Path) -> Path:
         if c.series is None:
             continue
         name = f"{k:05d}.csv"
-        pd.DataFrame({"Time": c.series.time, "Voltage_measured": c.series.voltage,
-                      "Current_measured": c.series.current,
-                      "Temperature_measured": c.series.temperature}).to_csv(root / "data" / name, index=False)
-        meta.append({"type": c.type, "start_time": c.start_time, "ambient_temperature": c.ambient_temperature,
-                     "battery_id": battery.id, "test_id": k, "filename": name,
-                     "Capacity": c.recorded_capacity, "Re": None, "Rct": None})
+        pd.DataFrame(
+            {
+                "Time": c.series.time,
+                "Voltage_measured": c.series.voltage,
+                "Current_measured": c.series.current,
+                "Temperature_measured": c.series.temperature,
+            }
+        ).to_csv(root / "data" / name, index=False)
+        meta.append(
+            {
+                "type": c.type,
+                "start_time": c.start_time,
+                "ambient_temperature": c.ambient_temperature,
+                "battery_id": battery.id,
+                "test_id": k,
+                "filename": name,
+                "Capacity": c.recorded_capacity,
+                "Re": None,
+                "Rct": None,
+            }
+        )
     path = root / "metadata.csv"
     pd.DataFrame(meta).to_csv(path, index=False)
     return path

@@ -36,9 +36,7 @@ def test_runge_uniform_diverges_chebyshev_converges():
 
 def test_lebesgue_constant_growth():
     n = 15
-    assert P.lebesgue_constant(np.linspace(-1, 1, n), -1, 1) > 20 * P.lebesgue_constant(
-        P.chebyshev_nodes(n), -1, 1
-    )
+    assert P.lebesgue_constant(np.linspace(-1, 1, n), -1, 1) > 20 * P.lebesgue_constant(P.chebyshev_nodes(n), -1, 1)
 
 
 def test_pchip_matches_scipy_and_is_monotone():

@@ -6,16 +6,20 @@ from batterysim.models import ScenarioResult
 
 
 def rank_habits(baseline: ScenarioResult, variants: list[ScenarioResult]) -> list[dict[str, object]]:
-    """Sort variants by median years gained to 80 % SoH vs the baseline (plain-language text)."""
+    """Sort variants by median years gained to 80 % SoH vs the baseline (plain-language French text)."""
     rows = []
+    already_below = baseline.years_to_80.high <= 0
     for v in variants:
         gain = v.years_to_80.central - baseline.years_to_80.central
-        if gain > 0.25:
-            text = f"{v.description} Could add roughly {gain:.1f} years before the battery reaches 80% (estimate)."
+        if already_below:
+            text = f"{v.description} Ralentirait l'usure à venir (la batterie est déjà sous 80 %)."
+        elif gain > 0.25:
+            g = f"{gain:.1f}".replace(".", ",")
+            text = f"{v.description} Pourrait ajouter environ {g} an(s) avant d'atteindre 80 % (estimation)."
         elif gain > 0.05:
-            text = f"{v.description} Small benefit (a few months, estimate)."
+            text = f"{v.description} Petit gain (quelques mois, estimation)."
         else:
-            text = f"{v.description} Little or no effect for your current habits."
+            text = f"{v.description} Peu ou pas d'effet avec vos habitudes actuelles."
         rows.append(
             {
                 "habit": v.name,

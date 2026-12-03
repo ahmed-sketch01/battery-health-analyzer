@@ -147,9 +147,7 @@ def project(
     def shifted(t: float, L: np.ndarray) -> np.ndarray:
         return rhs(t + t0_days, L)
 
-    res = solve_ivp_fixed(
-        shifted, (0.0, years * 365.0), l0, h_days, method, project=lambda L: np.clip(L, 0.0, 1.0)
-    )
+    res = solve_ivp_fixed(shifted, (0.0, years * 365.0), l0, h_days, method, project=lambda L: np.clip(L, 0.0, 1.0))
     return Projection(res.t / 365.0, 1.0 - res.y, method, h_days)
 
 

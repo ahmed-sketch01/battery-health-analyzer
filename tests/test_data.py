@@ -58,7 +58,7 @@ def test_raw_unit_check():
 
 
 def test_raw_missing_columns():
-    with pytest.raises(DataValidationError, match="missing"):
+    with pytest.raises(DataValidationError, match="Il manque"):
         raw.load_raw_csv(b"time,voltage\n1,3.7\n")
 
 

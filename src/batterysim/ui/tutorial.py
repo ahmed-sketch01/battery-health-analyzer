@@ -32,57 +32,59 @@ STEPS = [
     (
         "Home",
         1,
-        "Welcome",
-        "This app checks your EV battery's health, estimates how long it will stay above 80%, and suggests "
-        "charging habits that help it last.",
-        "This app checks whether a used EV's battery is in better or worse shape than typical for its age "
-        "and mileage.",
+        "Bienvenue",
+        "Cette application vérifie la santé de la batterie de votre voiture électrique, estime combien de temps "
+        "elle restera au-dessus de 80 % et vous conseille des habitudes de recharge pour la faire durer.",
+        "Cette application vérifie si la batterie d'une voiture d'occasion est en meilleur ou moins bon état "
+        "que la moyenne pour son âge et son kilométrage.",
     ),
     (
         "Home",
         1,
-        "The menu",
-        "The menu on the left takes you to <b>Home</b>, <b>Analyze</b> (your checkup), <b>About</b> and "
-        "<b>Help</b>. You can replay this tour from Help at any time.",
+        "Le menu",
+        "Le menu à gauche mène à <b>Accueil</b>, <b>Analyser</b> (votre bilan), <b>À propos</b> et "
+        "<b>Aide</b>. Vous pouvez relancer cette visite depuis l'Aide à tout moment.",
         None,
     ),
     (
         "Analyze",
         1,
-        "Choose how much data you have",
-        "<b>Simple</b> needs only age, mileage and habits. <b>Diagnostic file</b> uses an OBD-app or test "
-        "report. <b>Raw data</b> uses measured voltage/current logs. More data = higher confidence.",
+        "Choisissez vos données",
+        "<b>Simple</b> : seulement l'âge, le kilométrage et vos habitudes. <b>Fichier de diagnostic</b> : un "
+        "rapport d'application OBD ou de test. <b>Données brutes</b> : des mesures de tension et de courant. "
+        "Plus de données = plus de confiance.",
         None,
     ),
     (
         "Analyze",
         1,
-        "Enter your vehicle",
-        "We've pre-filled a realistic example car. Change any value, then press <b>Next: View Results</b>.",
-        "Enter the car you're looking at - the seller's ad usually lists model, year and mileage.",
+        "Décrivez votre voiture",
+        "Un exemple réaliste est déjà rempli. Modifiez les valeurs, puis cliquez sur <b>Voir les résultats</b>.",
+        "Saisissez la voiture qui vous intéresse : l'annonce du vendeur indique en général le modèle, l'année "
+        "et le kilométrage.",
     ),
     (
         "Analyze",
         2,
-        "Your results",
-        "<b>State of Health (SoH)</b> is how much energy the battery holds compared with new. The ring shows "
-        "the estimate and its range; the badge shows how confident we are.",
+        "Vos résultats",
+        "L'<b>état de santé (SoH)</b> est la quantité d'énergie que la batterie stocke par rapport à neuve. "
+        "L'anneau montre l'estimation et sa fourchette ; l'étiquette indique notre niveau de confiance.",
         None,
     ),
     (
         "Analyze",
         2,
-        "Lifetime and uncertainty",
-        "We show a <b>range of years</b> until 80% health, never a single promise. The scenario cards show how "
-        "gentler charging could stretch it.",
-        "The <b>verdict</b> compares this battery with typical cars of the same age and mileage.",
+        "Durée de vie et incertitude",
+        "Nous donnons une <b>fourchette d'années</b> avant 80 % de santé, jamais une promesse. Les cartes de "
+        "scénarios montrent ce qu'une recharge plus douce peut apporter.",
+        "Le <b>verdict</b> compare cette batterie aux voitures typiques du même âge et kilométrage.",
     ),
     (
         "Analyze",
         3,
-        "How it was calculated",
-        "Curious? <b>Details</b> shows the formulas, numerical methods, errors and assumptions behind every "
-        "number, and lets you download the report.",
+        "Comment c'est calculé",
+        "Curieux ? L'étape <b>Détails</b> montre les formules, méthodes numériques, erreurs et hypothèses "
+        "derrière chaque chiffre, et permet de télécharger le rapport.",
         None,
     ),
 ]
@@ -112,13 +114,16 @@ def render_offer() -> None:
     if not st.session_state.get("tour_offer") or st.session_state.get("tour_on"):
         return
     with st.container(border=True):
-        st.markdown("**👋 New here?** Take a 1-minute tour with a demo battery - or skip it, it's optional.")
-        c1, c2, _ = st.columns([1, 1, 3])
-        if c1.button("Start tour", type="primary", key="offer_start"):
+        a, b, c = st.columns([4, 1.1, 1.1], vertical_alignment="center")
+        a.markdown(
+            "**👋 Première visite ?** Faites une visite guidée d'une minute avec une batterie de démonstration "
+            "(facultatif)."
+        )
+        if b.button("Lancer la visite", type="primary", key="offer_start", width="stretch"):
             st.session_state.tour_offer = False
             start_tour()
             st.rerun()
-        if c2.button("No thanks", key="offer_skip"):
+        if c.button("Non merci", key="offer_skip", width="stretch"):
             st.session_state.tour_offer = False
             save_prefs(tutorial_done=True)
             st.rerun()
@@ -135,14 +140,14 @@ def render(page: str) -> None:
     persona = st.session_state.get("persona", "owner")
     text = buyer if (persona == "buyer" and buyer) else owner
     st.markdown(
-        f'<div class="bw-tour"><div class="prog">Tour · step {k + 1} of {len(STEPS)}</div>'
-        f'<div style="font-weight:650;font-size:1.05rem;margin:.2rem 0">{title}</div>{text}</div>',
+        f'<div class="tour"><div class="p">Visite guidée · étape {k + 1} sur {len(STEPS)}</div>'
+        f'<div class="t">{title}</div>{text}</div>',
         unsafe_allow_html=True,
     )
-    c = st.columns([1, 1, 1, 1, 4])
-    if c[0].button("← Back", disabled=k == 0, key=f"tour_back_{k}"):
+    c = st.columns([1, 1, 1, 1.2, 3])
+    if c[0].button("← Retour", disabled=k == 0, key=f"tour_back_{k}"):
         _goto(k - 1)
-    if c[1].button("Next →" if k < len(STEPS) - 1 else "Finish", type="primary", key=f"tour_next_{k}"):
+    if c[1].button("Suivant →" if k < len(STEPS) - 1 else "Terminer", type="primary", key=f"tour_next_{k}"):
         if k == len(STEPS) - 1:
             _finish()
             st.rerun()
@@ -150,7 +155,7 @@ def render(page: str) -> None:
     if c[2].button("Pause", key=f"tour_pause_{k}"):
         st.session_state.tour_paused = True
         st.rerun()
-    if c[3].button("Skip tour", key=f"tour_skip_{k}"):
+    if c[3].button("Passer la visite", key=f"tour_skip_{k}"):
         _finish()
         st.rerun()
 

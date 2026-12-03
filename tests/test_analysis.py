@@ -55,7 +55,7 @@ def test_pipeline(syn_analysis):
     assert a.observed_crossing is not None
     assert a.uncertainty.p10 <= a.uncertainty.p50 <= a.uncertainty.p90
     assert a.backtest and a.best_model in degradation.MODELS
-    assert any("SYNTHETIC" in n for n in a.notes)
+    assert any("SYNTHÉTIQUES" in n for n in a.notes)
 
 
 def test_backtest_reports_errors(syn_analysis):

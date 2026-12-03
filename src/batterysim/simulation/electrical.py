@@ -65,9 +65,7 @@ class CellParams:
     def aged(self, capacity_loss: float, resistance_growth_per_loss: float = 1.4) -> CellParams:
         """Parameters after a fractional capacity loss (resistance grows with fade)."""
         g = 1.0 + resistance_growth_per_loss * capacity_loss
-        return replace(
-            self, capacity_ah=self.capacity_ah * (1 - capacity_loss), r0=self.r0 * g, r1=self.r1 * g
-        )
+        return replace(self, capacity_ah=self.capacity_ah * (1 - capacity_loss), r0=self.r0 * g, r1=self.r1 * g)
 
 
 def ocv(soc: np.ndarray | float) -> np.ndarray:
@@ -187,9 +185,7 @@ def conservation_checks(sim: SimResult) -> dict[str, float]:
     }
 
 
-def analytic_constant_current(
-    p: CellParams, i: float, t: np.ndarray, soc0: float = 1.0
-) -> dict[str, np.ndarray]:
+def analytic_constant_current(p: CellParams, i: float, t: np.ndarray, soc0: float = 1.0) -> dict[str, np.ndarray]:
     """Exact SoC(t) and V1(t) for constant current (electrical sub-model)."""
     tau = p.r1 * p.c1
     return {"soc": soc0 - i * t / (3600 * p.capacity_ah), "v1": i * p.r1 * (1 - np.exp(-t / tau))}

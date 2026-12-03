@@ -169,9 +169,7 @@ def bisection(f: Scalar, a: float, b: float, tol: float = 1e-10, max_iter: int =
             hi = mid
         else:
             lo, fa = mid, fm
-    return _finish(
-        "bisection", mid, fm, False, "max_iter", hist, fc, tol, t0, f"Reached {max_iter} iterations."
-    )
+    return _finish("bisection", mid, fm, False, "max_iter", hist, fc, tol, t0, f"Reached {max_iter} iterations.")
 
 
 def newton(
@@ -221,9 +219,7 @@ def newton(
         if abs(x) > divergence_limit or not math.isfinite(x):
             return _finish(method, x, fx, False, "diverged", hist, fc, tol, t0, "Iterates diverged.")
         if abs(step) < tol * (1 + abs(x)):
-            return _finish(
-                method, x, fx, True, "converged", hist, fc, tol, t0, f"Step size below {tol:g} (relative)."
-            )
+            return _finish(method, x, fx, True, "converged", hist, fc, tol, t0, f"Step size below {tol:g} (relative).")
     return _finish(method, x, fx, False, "max_iter", hist, fc, tol, t0, f"Reached {max_iter} iterations.")
 
 
@@ -238,9 +234,7 @@ def secant(
     hist = [IterationRecord(0, xa, fa, 0.0), IterationRecord(1, xb, fb, xb - xa)]
     for k in range(2, max_iter + 2):
         if not (math.isfinite(fa) and math.isfinite(fb)):
-            return _finish(
-                "secant", xb, fb, False, "non_finite", hist, fc, tol, t0, "f(x) became non-finite."
-            )
+            return _finish("secant", xb, fb, False, "non_finite", hist, fc, tol, t0, "f(x) became non-finite.")
         denom = fb - fa
         if abs(denom) < 1e-300 or abs(denom) < 1e-14 * max(abs(fa), abs(fb), 1e-300):
             ok = abs(fb) < tol

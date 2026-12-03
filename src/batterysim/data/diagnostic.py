@@ -84,8 +84,8 @@ def _validate_value(key: str, value: float) -> None:
     lo, hi = RANGES.get(key, (-np.inf, np.inf))
     if not (lo <= value <= hi):
         raise DataValidationError(
-            f"'{key}' = {value:g} is outside the plausible range {lo:g}-{hi:g}.",
-            "Check units (percent, km, volts, deg C).",
+            f"'{key}' = {value:g} est hors de la plage plausible {lo:g}-{hi:g}.",
+            "Vérifiez les unités (pourcentage, km, volts, °C).",
         )
 
 
@@ -98,11 +98,11 @@ def parse_diagnostic(src: str | Path | bytes) -> DiagnosticReading:
         raise
     except Exception as exc:
         raise DataValidationError(
-            "We couldn't read this diagnostic file.",
-            "Upload a CSV export (comma-separated, with a header row).",
+            "Impossible de lire ce fichier de diagnostic.",
+            "Importez un export CSV (séparé par des virgules, avec une ligne d'en-tête).",
         ) from exc
     if df.empty:
-        raise DataValidationError("The diagnostic file is empty.")
+        raise DataValidationError("Le fichier de diagnostic est vide.")
 
     # key/value layout?
     first_col_keys = [_canon(str(v)) for v in df.iloc[:, 0]]
@@ -120,13 +120,13 @@ def parse_diagnostic(src: str | Path | bytes) -> DiagnosticReading:
 
     if "soh_percent" not in df.columns:
         raise DataValidationError(
-            "No State of Health (SoH) value found.", "Add a 'soh_percent' column or row (e.g. 92.5)."
+            "Aucune valeur d'état de santé (SoH) trouvée.", "Ajoutez une colonne ou ligne 'soh_percent' (par ex. 92.5)."
         )
     for col in [c for c in RANGES if c in df.columns]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
     df = df.dropna(subset=["soh_percent"])
     if df.empty:
-        raise DataValidationError("SoH values are empty or not numbers.")
+        raise DataValidationError("Les valeurs de SoH sont vides ou ne sont pas des nombres.")
     if df["soh_percent"].max() <= 1.05:  # given as fraction
         df["soh_percent"] *= 100
     if "mileage_km" in df.columns and df["mileage_km"].notna().sum() > 1:
@@ -149,10 +149,10 @@ def parse_diagnostic(src: str | Path | bytes) -> DiagnosticReading:
     spread = reading.cell_spread_mv
     if spread is not None and spread > 100:
         reading.warnings.append(
-            f"Cell voltage spread of {spread:.0f} mV is high; ask for a professional check."
+            f"L'écart de tension entre cellules ({spread:.0f} mV) est élevé ; demandez un contrôle professionnel."
         )
     if reading.soh_percent > 100:
-        reading.warnings.append("SoH above 100% reported; some BMS report gross capacity. Treated as 100%.")
+        reading.warnings.append("SoH supérieur à 100 % : certains BMS indiquent la capacité brute. Compté comme 100 %.")
         reading.soh_percent = 100.0
     return reading
 

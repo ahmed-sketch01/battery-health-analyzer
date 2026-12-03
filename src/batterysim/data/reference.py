@@ -61,8 +61,8 @@ def reference_table(
     """Lookup table of expected SoH (%) by age and annual mileage (temperate, 20 % DCFC)."""
     rows = []
     for a in ages:
-        row: dict[str, float] = {"age_years": a}
+        row: dict[str, float] = {"âge (ans)": a}
         for k in km_per_year:
-            row[f"{k // 1000}k km/yr"] = round(expected_soh(a, a * k).expected, 1)
+            row[f"{k // 1000} 000 km/an"] = round(expected_soh(a, a * k).expected, 1)
         rows.append(row)
     return rows

@@ -1,9 +1,19 @@
-"""Person B (used-EV buyer): compare measured/estimated SoH against the reference for age & mileage."""
+"""Person B (used-EV buyer): compare measured/estimated SoH against the reference for age & mileage.
+
+The ``verdict`` key stays in English (stable code); ``label`` is the French text shown to users.
+"""
 
 from __future__ import annotations
 
 from batterysim.data.reference import expected_soh
 from batterysim.models import Range
+
+VERDICT_LABELS = {
+    "better than typical": "meilleure que la moyenne",
+    "typical": "dans la moyenne",
+    "below typical": "inférieure à la moyenne",
+}
+CONFIDENCE_LABELS = {"Low": "faible", "Moderate": "moyenne", "High": "élevée"}
 
 
 def buyer_verdict(
@@ -20,14 +30,15 @@ def buyer_verdict(
         verdict = "below typical"
     else:
         verdict = "typical"
+    km = f"{mileage_km:,.0f}".replace(",", " ")
     reasons = [
-        f"Estimated health {central:.0f}% vs about {ref.expected:.0f}% expected for a {age_years:.0f}-year-old "
-        f"car with {mileage_km:,.0f} km (typical range {ref.low:.0f}-{ref.high:.0f}%).",
+        f"Santé estimée à {central:.0f} % contre environ {ref.expected:.0f} % attendus pour une voiture de "
+        f"{age_years:.0f} an(s) et {km} km (fourchette habituelle {ref.low:.0f}-{ref.high:.0f} %).",
     ]
     if input_level == 1:
         reasons.append(
-            "Based on age and mileage only: the car's own battery was not measured, so this "
-            "cannot tell an unusually good or bad battery apart from an average one."
+            "Basé uniquement sur l'âge et le kilométrage : la batterie de cette voiture n'a pas été mesurée, on ne "
+            "peut donc pas distinguer une batterie exceptionnellement bonne ou mauvaise d'une batterie moyenne."
         )
         confidence = "Low"
     else:
@@ -35,18 +46,20 @@ def buyer_verdict(
         overlap = width > abs(diff)
         confidence = "Moderate" if (input_level == 2 or overlap) else "High"
         reasons.append(
-            f"Measurement uncertainty about +/-{width / 2:.1f} points"
-            + (" overlaps the typical range, so the verdict is not clear-cut." if overlap else ".")
+            f"Incertitude de mesure d'environ ±{width / 2:.1f} points".replace(".", ",")
+            + (" : elle chevauche la fourchette habituelle, le verdict n'est donc pas tranché." if overlap else ".")
         )
     if verdict == "below typical":
-        reasons.append("Ask the seller for a professional battery health test before buying.")
+        reasons.append("Demandez au vendeur un test professionnel de la batterie avant d'acheter.")
     return {
         "verdict": verdict,
+        "label": VERDICT_LABELS[verdict],
         "expected": ref.expected,
         "expected_low": ref.low,
         "expected_high": ref.high,
         "difference_points": diff,
         "reasons": reasons,
         "confidence": confidence,
+        "confidence_label": CONFIDENCE_LABELS[confidence],
         "provenance": "reference",
     }

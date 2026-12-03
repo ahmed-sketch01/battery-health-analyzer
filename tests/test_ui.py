@@ -23,21 +23,42 @@ def _click(at: AppTest, label: str) -> AppTest:
 def test_home_renders():
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
-    assert any("Start owner checkup" in b.label for b in at.button)
+    assert any("Commencer mon bilan" in b.label for b in at.button)
 
 
 def test_demo_flow_through_details():
     at = AppTest.from_file(APP, default_timeout=120).run()
-    at = _click(at, "Or try a demo battery")
+    at = _click(at, "batterie de démonstration")
     assert not at.exception
     assert at.session_state.report is not None and at.session_state.wizard_step == 2
-    at = _click(at, "Details & report")
+    at = _click(at, "Détails et rapport")
     assert not at.exception and at.session_state.wizard_step == 3
 
 
 def test_simple_input_buyer():
     at = AppTest.from_file(APP, default_timeout=120).run()
-    at = _click(at, "Start buyer check")
-    at = _click(at, "Next: View Results")
+    at = _click(at, "Vérifier une occasion")
+    at = _click(at, "Voir les résultats")
     assert not at.exception
     assert at.session_state.report.buyer_verdict is not None
+
+
+def test_high_mileage_young_car_does_not_crash():
+    """Regression: the km/week default used to exceed the field maximum (StreamlitAPIException)."""
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at = _click(at, "Commencer mon bilan")
+    km = next(n for n in at.number_input if "Kilométrage" in n.label)
+    km.set_value(900_000)
+    at = at.run(timeout=120)
+    assert not at.exception
+    at = _click(at, "Voir les résultats")
+    assert not at.exception and at.session_state.wizard_step == 2
+
+
+def test_raw_synthetic_flow():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at = _click(at, "Commencer mon bilan")
+    at.segmented_control[1].set_value("Données brutes")
+    at = at.run(timeout=120)
+    at = _click(at, "Voir les résultats")
+    assert not at.exception and at.session_state.report.input_level == 3

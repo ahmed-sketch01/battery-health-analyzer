@@ -6,7 +6,7 @@ from batterysim.advisor import export, service
 from batterysim.data.diagnostic import DIAGNOSTIC_TEMPLATE, parse_diagnostic
 from batterysim.models import UsageProfile, VehicleInfo
 
-BANNED = ("guarantee ", "guaranteed", "will last exactly")
+BANNED = ("garanti ", "garantie ", "durera exactement", "guarantee")
 
 
 @pytest.fixture(scope="module")
@@ -37,23 +37,21 @@ def test_level2_below_typical():
 
 
 def test_level2_history_trend():
-    r = service.analyze_diagnostic(
-        parse_diagnostic(DIAGNOSTIC_TEMPLATE.encode()), VehicleInfo(), UsageProfile()
-    )
+    r = service.analyze_diagnostic(parse_diagnostic(DIAGNOSTIC_TEMPLATE.encode()), VehicleInfo(), UsageProfile())
     assert "fit_soh" in r.trend
-    assert any(m.title == "Trend of your own readings" for m in r.methods)
+    assert any(m.title == "Tendance de vos propres relevés" for m in r.methods)
 
 
 def test_level3_raw(syn_cell, syn_analysis):
     r = service.analyze_raw(syn_cell, analysis=syn_analysis)
     assert r.confidence == "High" and r.remaining_life_range.unit == "cycles"
     assert any(f.provenance == "synthetic" for f in r.findings)
-    assert any("not scaled to a pack" in a for a in r.assumptions)
+    assert any("pas extrapolés" in a for a in r.assumptions)
 
 
 def test_wording_and_single_source(owner_report):
     md = export.to_markdown(owner_report).lower()
     assert not any(b in md for b in BANNED)
-    assert "estimate" in md
-    assert f"{owner_report.soh.central:.0%}" in export.to_markdown(owner_report)
+    assert "estimation" in md
+    assert f"{owner_report.soh.central * 100:.0f} %" in export.to_markdown(owner_report)
     assert "<table>" in export.to_html(owner_report)

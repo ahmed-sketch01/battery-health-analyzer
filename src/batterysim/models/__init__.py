@@ -93,13 +93,13 @@ class UsageProfile:
     def validate(self) -> None:
         lo, hi = self.soc_window
         if not (0 <= lo < hi <= 1):
-            raise ValueError("Charge window must satisfy 0 <= low < high <= 100%.")
+            raise ValueError("La plage de charge doit vérifier 0 <= bas < haut <= 100 %.")
         if not 0 <= self.fast_charge_share <= 1:
-            raise ValueError("Fast-charge share must be between 0% and 100%.")
+            raise ValueError("La part de recharge rapide doit être entre 0 % et 100 %.")
         if self.km_per_week < 0:
-            raise ValueError("Distance per week cannot be negative.")
+            raise ValueError("La distance par semaine ne peut pas être négative.")
         if self.climate not in ("cold", "temperate", "hot"):
-            raise ValueError("Climate must be cold, temperate or hot.")
+            raise ValueError("Le climat doit être froid, tempéré ou chaud.")
 
 
 @dataclass
