@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "batterysim"
+version = "0.1.0"
+description = "Battery Health Analyzer: numerical-analysis-driven EV battery checkup, projections and advice."
+readme = "README.md"
+# Primary target is Python 3.14 (developed and tested on 3.14.5). 3.12+ should work.
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.1",
+    "pandas>=2.2",
+    "streamlit>=1.40",
+    "plotly>=5.24",
+]
+
+[project.optional-dependencies]
+# scipy: only as an independent reference in tests and validation scripts.
+# The installed app never imports it (and needs no MATLAB: all data are CSV).
+dev = ["pytest>=8", "ruff>=0.6", "scipy>=1.14"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM"]
+ignore = ["N803", "N806", "N812", "E731"]  # math-style variable names (A, Q, R, T) are intentional
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["N802"]
+"src/batterysim/ui/*" = ["E501"]  # inline HTML/CSS and UI copy

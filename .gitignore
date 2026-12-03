@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+.ipynb_checkpoints/
+data/nasa/**/*.csv
+data/nasa/**/*.zip
+.streamlit/secrets.toml
+.claude/settings.local.json
