@@ -230,28 +230,42 @@ def page_analyze() -> None:
         step_details()
 
 
+def _sync_choice(widget_key: str, state_key: str) -> None:
+    """Copy a segmented control's choice to the app state; clicking the selected option keeps it selected."""
+    value = st.session_state[widget_key]
+    if value is None:
+        st.session_state[widget_key] = st.session_state[state_key]
+    else:
+        st.session_state[state_key] = value
+
+
 def step_input() -> None:
     st.markdown("## Parlez-nous de votre voiture")
     st.caption("Ces informations servent à analyser la batterie. Chaque champ explique pourquoi il compte (ⓘ).")
+    # Bug fix: these controls used `default=<session value>`. Changing the default on every click made
+    # Streamlit treat them as new widgets, so a click was sometimes lost (needed a second click).
+    # They are now bound to stable keys, kept in sync with the app state.
+    st.session_state.persona_sel = st.session_state.persona
+    st.session_state.level_sel = st.session_state.level
     a, b = st.columns([1, 1.6])
     with a:
-        persona = st.segmented_control(
+        st.segmented_control(
             "Je suis…",
             ["owner", "buyer"],
-            default=st.session_state.persona,
+            key="persona_sel",
+            on_change=_sync_choice,
+            args=("persona_sel", "persona"),
             format_func=lambda p: "Propriétaire" if p == "owner" else "Acheteur d'occasion",
         )
-    st.session_state.persona = persona or "owner"
     with b:
-        level = (
-            st.segmented_control(
-                "Quelles données avez-vous ?",
-                LEVELS,
-                default=st.session_state.level,
-            )
-            or "Simple"
+        st.segmented_control(
+            "Quelles données avez-vous ?",
+            LEVELS,
+            key="level_sel",
+            on_change=_sync_choice,
+            args=("level_sel", "level"),
         )
-    st.session_state.level = level
+    level = st.session_state.level
     st.caption(
         {
             "Simple": "Âge, kilométrage et habitudes · confiance **indicative**",

@@ -62,3 +62,17 @@ def test_raw_synthetic_flow():
     at = at.run(timeout=120)
     at = _click(at, "Voir les résultats")
     assert not at.exception and at.session_state.report.input_level == 3
+
+
+def test_persona_and_level_switch_on_first_click():
+    """Regression: switching back and forth used to need a second click (widget default changed every run)."""
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at = _click(at, "Commencer mon bilan")
+    for persona in ("buyer", "owner", "buyer"):
+        at.segmented_control(key="persona_sel").set_value(persona)
+        at = at.run(timeout=120)
+        assert not at.exception and at.session_state.persona == persona
+    for level in ("Données brutes", "Simple", "Fichier de diagnostic"):
+        at.segmented_control(key="level_sel").set_value(level)
+        at = at.run(timeout=120)
+        assert not at.exception and at.session_state.level == level
