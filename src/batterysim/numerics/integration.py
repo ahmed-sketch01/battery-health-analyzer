@@ -57,15 +57,15 @@ def _as_xy(y: ArrayLike, x: ArrayLike) -> tuple[FloatArray, FloatArray]:
     ya = np.asarray(y, dtype=float)
     xa = np.asarray(x, dtype=float)
     if ya.ndim != 1 or xa.ndim != 1:
-        raise IntegrationError("y and x must be one-dimensional arrays.")
+        raise IntegrationError("y et x doivent être des tableaux à une dimension.")
     if ya.shape != xa.shape:
-        raise IntegrationError(f"y and x must have equal length (got {ya.size} and {xa.size}).")
+        raise IntegrationError(f"y et x doivent avoir la même longueur (reçu {ya.size} et {xa.size}).")
     if xa.size < 2:
-        raise IntegrationError("At least two samples are required to integrate.")
+        raise IntegrationError("Il faut au moins deux points pour intégrer.")
     if not (np.all(np.isfinite(ya)) and np.all(np.isfinite(xa))):
-        raise IntegrationError("y and x must not contain NaN or infinite values.")
+        raise IntegrationError("y et x ne doivent pas contenir de valeurs NaN ou infinies.")
     if np.any(np.diff(xa) <= 0):
-        raise IntegrationError("x must be strictly increasing.")
+        raise IntegrationError("x doit être strictement croissant.")
     return ya, xa
 
 
@@ -104,13 +104,13 @@ def simpson(y: ArrayLike, x: ArrayLike, rtol: float = 1e-6) -> float:
     n = xa.size - 1
     if n < 2 or n % 2 != 0:
         raise IntegrationError(
-            f"Simpson's 1/3 rule needs an even number of intervals (got {n}). "
-            "Use simpson_resampled() or trapezoid() instead."
+            f"La méthode de Simpson 1/3 exige un nombre pair d'intervalles (reçu {n}). "
+            "Utilisez simpson_resampled() ou trapezoid()."
         )
     if not is_uniform(xa, rtol):
         raise IntegrationError(
-            "Simpson's 1/3 rule needs equally spaced samples. "
-            "Use simpson_resampled() for irregular sampling or trapezoid()."
+            "La méthode de Simpson 1/3 exige des points également espacés. "
+            "Utilisez simpson_resampled() pour un échantillonnage irrégulier, ou trapezoid()."
         )
     h = (xa[-1] - xa[0]) / n
     return float(h / 3.0 * (ya[0] + ya[-1] + 4.0 * ya[1:-1:2].sum() + 2.0 * ya[2:-1:2].sum()))
@@ -132,8 +132,8 @@ def simpson_resampled(y: ArrayLike, x: ArrayLike, n_intervals: int | None = None
     value = simpson(y_grid, grid)
     trap = trapezoid(ya, xa)
     notes = [
-        f"Resampled {xa.size} irregular samples onto {n + 1} uniform points with PCHIP.",
-        "Error = PCHIP interpolation error + Simpson O(h^4) error; interpolation dominates.",
+        f"{xa.size} points irréguliers rééchantillonnés sur {n + 1} points uniformes par PCHIP.",
+        "Erreur = erreur d'interpolation PCHIP + erreur de Simpson O(h^4) ; l'interpolation domine.",
         f"Cross-check vs trapezoid on raw samples: |diff| = {abs(value - trap):.3e}.",
     ]
     return IntegrationResult(value, "simpson_resampled_pchip", n, abs(value - trap), notes)
@@ -155,14 +155,14 @@ def integrate_samples(y: ArrayLike, x: ArrayLike, method: str = "auto") -> Integ
     if method == "trapezoid":
         val = trapezoid(ya, xa)
         est = abs(val - simpson(ya, xa)) if uniform_even else None
-        note = ["Non-uniform steps handled panel by panel."] if not is_uniform(xa) else []
+        note = ["Pas non uniformes traités intervalle par intervalle."] if not is_uniform(xa) else []
         return IntegrationResult(val, "trapezoid", n, est, note)
     if method == "simpson":
         val = simpson(ya, xa)
         return IntegrationResult(val, "simpson", n, abs(val - trapezoid(ya, xa)) / 15.0)
     if method == "simpson_resampled":
         return simpson_resampled(ya, xa)
-    raise IntegrationError(f"Unknown integration method '{method}'.")
+    raise IntegrationError(f"Méthode d'intégration inconnue '{method}'.")
 
 
 # ---------------------------------------------------------------------------
@@ -181,7 +181,7 @@ def trapezoid_fn(f: Callable[[FloatArray], FloatArray], a: float, b: float, n: i
 def simpson_fn(f: Callable[[FloatArray], FloatArray], a: float, b: float, n: int) -> float:
     """Composite Simpson for a vectorised function on ``n`` (even) uniform intervals."""
     if n < 2 or n % 2:
-        raise IntegrationError("n must be an even integer >= 2.")
+        raise IntegrationError("n doit être un entier pair >= 2.")
     x = np.linspace(a, b, n + 1)
     return simpson(f(x), x)
 

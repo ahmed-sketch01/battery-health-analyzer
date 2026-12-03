@@ -46,13 +46,13 @@ def _validate_nodes(xn: ArrayLike, yn: ArrayLike, increasing: bool = False) -> t
     x = np.asarray(xn, dtype=float)
     y = np.asarray(yn, dtype=float)
     if x.ndim != 1 or x.shape != y.shape:
-        raise InterpolationError("Nodes and values must be 1-D arrays of equal length.")
+        raise InterpolationError("Les nœuds et les valeurs doivent être des tableaux 1-D de même longueur.")
     if x.size < 1:
-        raise InterpolationError("At least one node is required.")
+        raise InterpolationError("Il faut au moins un nœud.")
     if np.unique(x).size != x.size:
-        raise InterpolationError("Interpolation nodes must be distinct.")
+        raise InterpolationError("Les nœuds d'interpolation doivent être distincts.")
     if increasing and np.any(np.diff(x) <= 0):
-        raise InterpolationError("Nodes must be strictly increasing for piecewise interpolation.")
+        raise InterpolationError("Les nœuds doivent être strictement croissants pour l'interpolation par morceaux.")
     return x, y
 
 
@@ -102,7 +102,7 @@ def newton_interpolate(xn: ArrayLike, yn: ArrayLike, x: ArrayLike) -> FloatArray
 def chebyshev_nodes(n_points: int, a: float = -1.0, b: float = 1.0) -> FloatArray:
     """Chebyshev points of the first kind mapped to [a, b], in increasing order."""
     if n_points < 1:
-        raise InterpolationError("n_points must be >= 1.")
+        raise InterpolationError("n_points doit être >= 1.")
     k = np.arange(n_points)
     t = np.cos((2 * k + 1) * np.pi / (2 * n_points))
     return np.sort(0.5 * (a + b) + 0.5 * (b - a) * t)
@@ -134,7 +134,7 @@ def linear_eval(xn: ArrayLike, yn: ArrayLike, x: ArrayLike) -> FloatArray:
     """Piecewise-linear interpolation (linear extrapolation outside the node range)."""
     nodes, vals = _validate_nodes(xn, yn, increasing=True)
     if nodes.size < 2:
-        raise InterpolationError("Piecewise interpolation needs at least two nodes.")
+        raise InterpolationError("L'interpolation par morceaux exige au moins deux nœuds.")
     xe = np.atleast_1d(np.asarray(x, dtype=float))
     i = _locate(nodes, xe)
     t = (xe - nodes[i]) / (nodes[i + 1] - nodes[i])
@@ -187,7 +187,7 @@ def pchip_eval(xn: ArrayLike, yn: ArrayLike, x: ArrayLike) -> FloatArray:
     """Monotone piecewise cubic Hermite interpolation (PCHIP)."""
     nodes, vals = _validate_nodes(xn, yn, increasing=True)
     if nodes.size < 2:
-        raise InterpolationError("Piecewise interpolation needs at least two nodes.")
+        raise InterpolationError("L'interpolation par morceaux exige au moins deux nœuds.")
     return hermite_eval(nodes, vals, pchip_slopes(nodes, vals), x)
 
 
@@ -242,7 +242,7 @@ def interpolate(xn: ArrayLike, yn: ArrayLike, x: ArrayLike, method: str = "pchip
         "spline": natural_cubic_spline_eval,
     }
     if method not in methods:
-        raise InterpolationError(f"Unknown method '{method}'. Choose from {sorted(methods)}.")
+        raise InterpolationError(f"Méthode inconnue '{method}'. Choix possibles : {sorted(methods)}.")
     return methods[method](xn, yn, x)
 
 

@@ -158,13 +158,13 @@ def physical_checks(sim: SimResult) -> list[str]:
     """Return a list of violated physical constraints (empty if all fine)."""
     issues = []
     if np.any(sim.temperature_c + KELVIN <= 0):
-        issues.append("Temperature fell to or below absolute zero.")
+        issues.append("La température est descendue au zéro absolu ou en dessous.")
     if np.any((sim.soc < -1e-9) | (sim.soc > 1 + 1e-9)):
         issues.append("SoC left [0, 1].")
     if np.any(sim.voltage < 0) or np.any(sim.voltage > 5.0):
-        issues.append("Terminal voltage outside 0-5 V.")
+        issues.append("Tension aux bornes hors de 0-5 V.")
     if np.any(sim.temperature_c > 80):
-        issues.append("Cell temperature above 80 deg C (thermal runaway risk region).")
+        issues.append("Température de cellule au-dessus de 80 °C (zone de risque d'emballement thermique).")
     return issues
 
 

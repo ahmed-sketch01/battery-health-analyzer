@@ -127,12 +127,12 @@ def bisection(f: Scalar, a: float, b: float, tol: float = 1e-10, max_iter: int =
             fc,
             tol,
             t0,
-            "Function is not finite at the bracket ends.",
+            "La fonction n'est pas finie aux bornes de l'intervalle.",
         )
     if fa == 0.0:
-        return _finish("bisection", a, fa, True, "converged", hist, fc, tol, t0, "Root at left end.")
+        return _finish("bisection", a, fa, True, "converged", hist, fc, tol, t0, "Racine à la borne gauche.")
     if fb == 0.0:
-        return _finish("bisection", b, fb, True, "converged", hist, fc, tol, t0, "Root at right end.")
+        return _finish("bisection", b, fb, True, "converged", hist, fc, tol, t0, "Racine à la borne droite.")
     if fa * fb > 0:
         return _finish(
             "bisection",
@@ -144,7 +144,7 @@ def bisection(f: Scalar, a: float, b: float, tol: float = 1e-10, max_iter: int =
             fc,
             tol,
             t0,
-            f"No sign change on [{a:g}, {b:g}]: f(a)={fa:.3g}, f(b)={fb:.3g}.",
+            f"Pas de changement de signe sur [{a:g}, {b:g}] : f(a)={fa:.3g}, f(b)={fb:.3g}.",
         )
     lo, hi = a, b
     mid, fm = 0.5 * (lo + hi), math.nan
@@ -163,7 +163,7 @@ def bisection(f: Scalar, a: float, b: float, tol: float = 1e-10, max_iter: int =
                 fc,
                 tol,
                 t0,
-                f"Bracket half-width below {tol:g}.",
+                f"Demi-largeur de l'intervalle sous {tol:g}.",
             )
         if fa * fm < 0:
             hi = mid
@@ -197,7 +197,7 @@ def newton(
     hist: list[IterationRecord] = [IterationRecord(0, x, fx, 0.0)]
     for k in range(1, max_iter + 1):
         if not math.isfinite(fx):
-            return _finish(method, x, fx, False, "non_finite", hist, fc, tol, t0, "f(x) became non-finite.")
+            return _finish(method, x, fx, False, "non_finite", hist, fc, tol, t0, "f(x) est devenue non finie.")
         d = deriv(x)
         if not math.isfinite(d) or abs(d) < 1e-14:
             return _finish(
@@ -210,16 +210,16 @@ def newton(
                 fc,
                 tol,
                 t0,
-                f"Derivative ~0 at x={x:.6g}; Newton step undefined.",
+                f"Dérivée ~0 en x={x:.6g} ; pas de Newton indéfini.",
             )
         step = -fx / d
         x = x + step
         fx = fc(x)
         hist.append(IterationRecord(k, x, fx, step))
         if abs(x) > divergence_limit or not math.isfinite(x):
-            return _finish(method, x, fx, False, "diverged", hist, fc, tol, t0, "Iterates diverged.")
+            return _finish(method, x, fx, False, "diverged", hist, fc, tol, t0, "Les itérés divergent.")
         if abs(step) < tol * (1 + abs(x)):
-            return _finish(method, x, fx, True, "converged", hist, fc, tol, t0, f"Step size below {tol:g} (relative).")
+            return _finish(method, x, fx, True, "converged", hist, fc, tol, t0, f"Pas sous {tol:g} (relatif).")
     return _finish(method, x, fx, False, "max_iter", hist, fc, tol, t0, f"Reached {max_iter} iterations.")
 
 
@@ -234,7 +234,7 @@ def secant(
     hist = [IterationRecord(0, xa, fa, 0.0), IterationRecord(1, xb, fb, xb - xa)]
     for k in range(2, max_iter + 2):
         if not (math.isfinite(fa) and math.isfinite(fb)):
-            return _finish("secant", xb, fb, False, "non_finite", hist, fc, tol, t0, "f(x) became non-finite.")
+            return _finish("secant", xb, fb, False, "non_finite", hist, fc, tol, t0, "f(x) est devenue non finie.")
         denom = fb - fa
         if abs(denom) < 1e-300 or abs(denom) < 1e-14 * max(abs(fa), abs(fb), 1e-300):
             ok = abs(fb) < tol
@@ -248,7 +248,7 @@ def secant(
                 fc,
                 tol,
                 t0,
-                "Secant slope vanished." if not ok else "f(x) ~ 0.",
+                "Pente de la sécante nulle." if not ok else "f(x) ~ 0.",
             )
         step = -fb * (xb - xa) / denom
         xa, fa = xb, fb
@@ -256,11 +256,9 @@ def secant(
         fb = fc(xb)
         hist.append(IterationRecord(k, xb, fb, step))
         if abs(xb) > divergence_limit or not math.isfinite(xb):
-            return _finish("secant", xb, fb, False, "diverged", hist, fc, tol, t0, "Iterates diverged.")
+            return _finish("secant", xb, fb, False, "diverged", hist, fc, tol, t0, "Les itérés divergent.")
         if abs(step) < tol * (1 + abs(xb)):
-            return _finish(
-                "secant", xb, fb, True, "converged", hist, fc, tol, t0, f"Step size below {tol:g} (relative)."
-            )
+            return _finish("secant", xb, fb, True, "converged", hist, fc, tol, t0, f"Pas sous {tol:g} (relatif).")
     return _finish("secant", xb, fb, False, "max_iter", hist, fc, tol, t0, f"Reached {max_iter} iterations.")
 
 

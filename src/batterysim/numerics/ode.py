@@ -75,9 +75,9 @@ def solve_ivp_fixed(
 ) -> ODEResult:
     """Integrate with a fixed step ``h`` from t_span[0] to t_span[1] (last step shortened)."""
     if method not in _STEPPERS:
-        raise ValueError(f"Unknown method '{method}' (use 'euler' or 'rk4').")
+        raise ValueError(f"Méthode inconnue '{method}' (utilisez 'euler' ou 'rk4').")
     if h <= 0:
-        raise ValueError("Step size h must be positive.")
+        raise ValueError("Le pas h doit être positif.")
     step, evals_per_step = _STEPPERS[method]
     t0, t1 = float(t_span[0]), float(t_span[1])
     n = int(np.ceil((t1 - t0) / h - 1e-12))
@@ -105,7 +105,7 @@ def solve_ivp_fixed(
             break
     notes = []
     if projections:
-        notes.append(f"Physical-constraint projection applied on {projections} step(s).")
+        notes.append(f"Projection sur les contraintes physiques appliquée à {projections} pas.")
     return ODEResult(
         np.array(ts), np.vstack(ys), method, h, (len(ts) - 1) * evals_per_step, stopped, projections, notes
     )

@@ -49,7 +49,7 @@ def back_substitute(r: ArrayLike, b: ArrayLike) -> FloatArray:
     x = np.zeros(n)
     for i in range(n - 1, -1, -1):
         if abs(ra[i, i]) < 1e-14 * max(1.0, np.abs(ra).max()):
-            raise np.linalg.LinAlgError("Rank-deficient design matrix in least squares.")
+            raise np.linalg.LinAlgError("Matrice de conception de rang déficient (moindres carrés).")
         x[i] = (ba[i] - ra[i, i + 1 :] @ x[i + 1 :]) / ra[i, i]
     return x
 
@@ -69,7 +69,7 @@ def polyfit_ls(x: ArrayLike, y: ArrayLike, degree: int) -> FloatArray:
     xa = np.asarray(x, dtype=float)
     ya = np.asarray(y, dtype=float)
     if degree < 0 or xa.size <= degree:
-        raise ValueError("Need more points than the polynomial degree.")
+        raise ValueError("Il faut plus de points que le degré du polynôme.")
     mu, s = xa.mean(), (xa.std() or 1.0)
     z = (xa - mu) / s
     cz = least_squares(np.vander(z, degree + 1, increasing=True), ya)
@@ -102,7 +102,7 @@ def moving_average(y: ArrayLike, window: int) -> FloatArray:
     """Centered moving average with shrinking windows at the edges (same length as input)."""
     ya = np.asarray(y, dtype=float)
     if window < 1:
-        raise ValueError("window must be >= 1")
+        raise ValueError("la fenêtre doit être >= 1")
     half = window // 2
     out = np.empty_like(ya)
     for i in range(ya.size):

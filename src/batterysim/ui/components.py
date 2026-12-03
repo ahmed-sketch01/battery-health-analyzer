@@ -102,16 +102,19 @@ def fmt_df(rows: object) -> pd.DataFrame:
     """DataFrame with tiny/huge floats in scientific notation and French status labels."""
     df = rows if isinstance(rows, pd.DataFrame) else pd.DataFrame(rows)
 
-    def f(v: object) -> object:
-        if isinstance(v, (float, np.floating)):
-            if v != 0 and np.isfinite(v) and (abs(v) < 1e-3 or abs(v) >= 1e6):
-                return f"{v:.3e}"
-            return round(float(v), 6)
-        if isinstance(v, str) and v in STATUS_FR:
-            return STATUS_FR[v]
-        return v
+    def sci(v: object) -> bool:
+        return isinstance(v, (float, np.floating)) and v != 0 and np.isfinite(v) and (abs(v) < 1e-3 or abs(v) >= 1e6)
 
-    return df.map(f)
+    out = df.copy()
+    for col in out.columns:
+        s = out[col]
+        if any(sci(v) for v in s):  # whole column as text, so Arrow never sees mixed types
+            out[col] = [f"{v:.3e}" if isinstance(v, (float, np.floating)) else ("" if v is None else str(v)) for v in s]
+        elif any(isinstance(v, (float, np.floating)) for v in s):
+            out[col] = [round(float(v), 6) if isinstance(v, (int, float, np.number)) else v for v in s]
+        else:
+            out[col] = [STATUS_FR.get(v, v) if isinstance(v, str) else v for v in s]
+    return out
 
 
 def chip(text: str, color: str = "green", dot: bool = True) -> str:

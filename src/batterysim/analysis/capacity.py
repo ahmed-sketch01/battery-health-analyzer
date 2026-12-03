@@ -34,7 +34,7 @@ def loaded_segment(series: MeasurementSeries, threshold_a: float = 0.05) -> slic
     """Index slice covering the discharge (first to last sample with I < -threshold)."""
     idx = np.flatnonzero(series.current < -threshold_a)
     if idx.size < 2:
-        raise ValueError("No discharge segment found (current never below -threshold).")
+        raise ValueError("Aucun segment de décharge trouvé (le courant ne passe jamais sous -seuil).")
     return slice(int(idx[0]), int(idx[-1]) + 1)
 
 
@@ -52,7 +52,7 @@ def discharge_capacity(
     notes = list(res.notes)
     if not quad.is_uniform(t, rtol=1e-3):
         dt = np.diff(t)
-        notes.append(f"Irregular sampling: dt from {dt.min():.2f} s to {dt.max():.2f} s.")
+        notes.append(f"Échantillonnage irrégulier : dt de {dt.min():.2f} s à {dt.max():.2f} s.")
     err = res.error_estimate / 3600 if res.error_estimate is not None else None
     return CapacityResult(res.value / 3600.0, res.method, int(t.size), float(t[0]), float(t[-1]), err, notes)
 

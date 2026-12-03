@@ -70,7 +70,7 @@ def fit_degradation(x: np.ndarray, soh: np.ndarray, model: str = "linear") -> De
     """Least-squares fit of one trend model."""
     xa, ya = np.asarray(x, dtype=float), np.asarray(soh, dtype=float)
     if xa.size < 3:
-        raise ValueError("At least three points are needed to fit a degradation trend.")
+        raise ValueError("Il faut au moins trois points pour ajuster une tendance de dégradation.")
     if model in ("linear", "quadratic"):
         deg = 1 if model == "linear" else 2
         if xa.size <= deg + 1:
@@ -80,11 +80,11 @@ def fit_degradation(x: np.ndarray, soh: np.ndarray, model: str = "linear") -> De
         fade = 1.0 - ya
         ok = fade > 1e-4
         if ok.sum() < 3:
-            raise ValueError("Too little fade to fit a power law.")
+            raise ValueError("Perte de capacité trop faible pour ajuster une loi puissance.")
         c = fitting.polyfit_ls(np.log(xa[ok] + 1.0), np.log(fade[ok]), 1)
         params = np.array([math.exp(c[0]), c[1]])
     else:
-        raise ValueError(f"Unknown model '{model}'.")
+        raise ValueError(f"Modèle inconnu '{model}'.")
     fit = DegradationFit(model, params, 0.0, 0.0, int(xa.size), (float(xa.min()), float(xa.max())))
     pred = fit.predict(xa)
     fit.rmse = rmse(pred, ya)
@@ -120,7 +120,7 @@ def threshold_crossing(
         # already below: find where it crossed inside the data range
         br = roots.find_bracket(g, fit.x_range[0], x0, 400)
         if br is None:
-            return CrossingResult(threshold, None, "already_below", message="Below threshold everywhere.")
+            return CrossingResult(threshold, None, "already_below", message="Sous le seuil partout.")
         res = roots.bisection(g, *br, tol=tol)
         return CrossingResult(threshold, res.root, "reached_in_data", {"bisection": res})
     br = roots.find_bracket(g, x0, x_hi, 400)
@@ -129,7 +129,7 @@ def threshold_crossing(
             threshold,
             None,
             "not_reached",
-            message=f"Trend does not reach {threshold:.0%} before x = {x_hi:.4g}.",
+            message=f"La tendance n'atteint pas {threshold * 100:.0f} % avant x = {x_hi:.4g}.",
         )
     solvers = {
         "bisection": roots.bisection(g, br[0], br[1], tol=tol),
